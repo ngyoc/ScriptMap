@@ -1,0 +1,17 @@
+.DS_Store
+target/
+src-tauri/gen/
+dist/
+screenshots/
+*.app/
+*.app.staging/
+*.dmg
+.env
+.env.*
+# 録音・音声モデル・会議のデータは入れない
+*.wav
+*.m4a
+*.mp3
+ggml-*.bin
+projects.json
+prefs.json

@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScriptMap</title>
+  <script>
+    if (window.__isNativeMacApp || window.__TAURI__ || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.scriptMap)) {
+      if (!window.__scriptMapPlatform || window.__scriptMapPlatform === "macos") {
+        document.documentElement.classList.add("native-mac");
+      }
+    }
+    try {
+      var prefsRaw = localStorage.getItem("scriptmap_prefs_v2") || localStorage.getItem("scriptmap_prefs_v1");
+      var prefs = prefsRaw ? JSON.parse(prefsRaw) : null;
+      var tm = (prefs && prefs.general && prefs.general.themeMode) || (prefs && prefs.themeMode);
+      if (tm === "dark" || tm === "light") {
+        document.documentElement.dataset.theme = tm;
+      } else {
+        var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = sysDark ? "dark" : "light";
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== 上部 Unified Toolbar（高さ 52px・最小幅1024px非重複保証） ==================== -->
+    <header id="unified-toolbar" class="header-bar">
+      <!-- 左：ペイン開閉・案件セレクタ・準備/収録モード切替 -->
+      <div class="header-group header-left">
+        <button type="button" id="btn-toggle-script" data-testid="btn-toggle-script" class="toolbar-icon-btn shoot-only" title="台本サイドバーを表示/非表示 (⌃⌘S)" aria-label="台本サイドバーを表示/非表示">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" />
+            <line x1="6" y1="2.5" x2="6" y2="13.5" />
+          </svg>
+        </button>
+
+        <button type="button" id="btn-toggle-transcript" data-testid="btn-toggle-transcript" class="toolbar-icon-btn" title="文字起こしペインを表示/非表示 (⌃⌘T)" aria-label="文字起こしペインを表示/非表示">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" />
+            <line x1="5" y1="5.75" x2="11" y2="5.75" />
+            <line x1="5" y1="8.25" x2="11" y2="8.25" />
+            <line x1="5" y1="10.75" x2="8.5" y2="10.75" />
+          </svg>
+        </button>
+
+        <div class="select-wrap">
+          <select id="project-select" class="project-select" aria-label="プロジェクトを選択"></select>
+          <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 6.5L8 10l3.5-3.5" />
+          </svg>
+        </div>
+
+        <button type="button" id="btn-new-project" class="toolbar-icon-btn prep-only" title="新しいプロジェクトを作成 (⌘N)" aria-label="新しいプロジェクトを作成">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="3" x2="8" y2="13" />
+            <line x1="3" y1="8" x2="13" y2="8" />
+          </svg>
+        </button>
+
+        <button type="button" id="btn-delete-project" data-testid="btn-delete-project" class="toolbar-icon-btn danger prep-only" title="現在のプロジェクトを削除…" aria-label="現在のプロジェクトを削除">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.75 4.5h10.5" />
+            <path d="M6 4.5V3.25A1.25 1.25 0 0 1 7.25 2h1.5A1.25 1.25 0 0 1 10 3.25V4.5" />
+            <path d="M4.25 4.5l.65 8.1a1.25 1.25 0 0 0 1.25 1.15h3.7a1.25 1.25 0 0 0 1.25-1.15l.65-8.1" />
+            <line x1="6.75" y1="7" x2="6.75" y2="11.25" />
+            <line x1="9.25" y1="7" x2="9.25" y2="11.25" />
+          </svg>
+        </button>
+
+        <div id="work-mode-seg" data-testid="work-mode-seg" class="mode-segmented work-mode-seg" role="group" aria-label="使い方">
+          <button type="button" data-work-mode-btn="meeting" data-testid="btn-work-meeting" class="mode-seg-btn active" aria-pressed="true" title="会議の表示。文字起こしとマップと議事録だけを出します">会議</button>
+          <button type="button" data-work-mode-btn="shoot" data-testid="btn-work-shoot" class="mode-seg-btn" aria-pressed="false" title="撮影の表示。台本、カンペ、話題の丸も出します">撮影</button>
+        </div>
+
+        <div id="workspace-mode-seg" data-testid="workspace-mode-seg" class="mode-segmented shoot-only" role="group" aria-label="撮影の進み">
+          <button type="button" id="btn-mode-prep" data-workspace-mode="prep" data-testid="btn-mode-prep" class="mode-seg-btn active" title="準備モード：台本編集・ファイル管理 (⇧⌘R)">準備</button>
+          <button type="button" id="btn-mode-record" data-workspace-mode="record" data-testid="btn-mode-record" class="mode-seg-btn" title="収録モード：撮影に集中 (⇧⌘R)">収録</button>
+        </div>
+      </div>
+
+      <!-- 右：まだの話題・台本・カンペ（撮影だけ）、ファイル、AIに相談、設定 -->
+      <div class="header-group header-right">
+        <button type="button" id="btn-check-missed" data-testid="btn-check-missed" class="toolbar-btn shoot-only" aria-haspopup="dialog" aria-expanded="false" aria-controls="topic-popover" title="まだ話していない話題の一覧を開く">
+          <span class="toolbar-btn-label">まだの話題</span>
+          <span id="missed-count" class="tabular-num">0</span>
+        </button>
+
+        <button type="button" id="btn-file-menu" data-testid="btn-file-menu" class="toolbar-btn prep-only" aria-haspopup="menu" aria-expanded="false" title="読み込み・書き出し・保存フォルダ">
+          <span class="toolbar-btn-label">ファイル</span>
+          <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 6.5L8 10l3.5-3.5" />
+          </svg>
+        </button>
+
+        <button type="button" id="btn-script-editor" data-testid="btn-script-editor" class="toolbar-btn prep-only shoot-only" title="台本を編集 (⌥⌘E)">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 2.25h5.5L13 5.75v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1z" />
+            <path d="M9.5 2.25v3.5H13" />
+            <line x1="5.5" y1="8.75" x2="10.5" y2="8.75" />
+            <line x1="5.5" y1="11.25" x2="9" y2="11.25" />
+          </svg>
+          <span class="toolbar-btn-label">台本</span>
+        </button>
+
+        <button type="button" id="btn-prompter-mode" data-testid="btn-prompter-mode" class="btn-bordered shoot-only" title="カンペ表示 (⇧⌘P / 別窓: ⌥⌘P)">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="9" rx="1.5" />
+            <line x1="5.5" y1="14" x2="10.5" y2="14" />
+            <line x1="8" y1="12" x2="8" y2="14" />
+          </svg>
+          <span>カンペ</span>
+        </button>
+
+        <button type="button" id="btn-toggle-inspector" data-testid="btn-toggle-inspector" class="toolbar-btn toolbar-ai-btn" aria-pressed="false" title="右のペインで AI に相談する (⌘L)">
+          <span class="toolbar-btn-label">AIに相談</span>
+        </button>
+
+        <button type="button" id="btn-open-settings" data-testid="btn-open-settings" class="toolbar-icon-btn" title="設定を開く (⌘,)" aria-label="設定を開く">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.2" />
+            <path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== 3エリアワークスペース ==================== -->
+    <div class="workspace-body">
+      <!-- 左カラム：台本アウトライン（初期幅 224px・リサイズ対応・常設入力箱なし） -->
+      <aside id="script-pane" data-testid="script-pane" data-pane="script" class="script-pane" tabindex="-1">
+        <div class="pane-bar">
+          <div class="pane-bar-left">
+            <span class="pane-bar-title">台本</span>
+            <span id="script-count" class="pane-bar-meta">0件</span>
+          </div>
+          <div class="pane-bar-right">
+            <button type="button" id="btn-add-script-inline" data-testid="btn-add-script-inline" class="pane-icon-btn prep-only" title="台本項目を追加 (⌥N)" aria-label="台本項目を追加">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <line x1="8" y1="3.5" x2="8" y2="12.5" />
+                <line x1="3.5" y1="8" x2="12.5" y2="8" />
+              </svg>
+            </button>
+            <button type="button" id="btn-quick-cue-trigger" class="pane-mini-btn" title="演者へカンペ送信 (⌘E)">カンペ送信</button>
+          </div>
+        </div>
+
+        <!-- インライン追加行（＋ボタンまたは ⌥N 押下時のみ表示・Enter確定 / Escキャンセル） -->
+        <form id="script-add-form" class="script-inline-add hidden">
+          <div class="script-input-box">
+            <input type="text" id="script-new-input" class="field-input" placeholder="新しい台本項目…" aria-label="新しい台本項目" autocomplete="off" />
+          </div>
+        </form>
+
+        <div id="script-list" class="script-list"></div>
+      </aside>
+
+      <div id="resizer-script" data-testid="resizer-script" class="pane-resizer" data-resize-target="script" role="separator" aria-orientation="vertical" aria-label="台本ペインの幅を調整" title="ドラッグで幅を調整（ダブルクリックで初期幅へ戻す）" tabindex="0"></div>
+
+      <!-- 中央カラム：文字起こしストリーム（初期幅 284px・リサイズ対応・仮置きトレイ搭載） -->
+      <section id="transcript-pane" data-testid="transcript-pane" data-pane="transcript" class="transcript-pane" tabindex="-1">
+        <div class="transcript-bar">
+          <div class="transcript-bar-actions">
+            <button type="button" id="btn-mic-toggle" data-testid="btn-mic-toggle" class="btn-primary" title="オンデバイス音声文字起こし (⌘R)">
+              <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5.75" y="2" width="4.5" height="7.5" rx="2.25" />
+                <path d="M3.5 7.75a4.5 4.5 0 0 0 9 0" />
+                <line x1="8" y1="12.25" x2="8" y2="14.25" />
+                <line x1="5.75" y1="14.25" x2="10.25" y2="14.25" />
+              </svg>
+              <span>録音</span>
+            </button>
+
+            <button type="button" id="btn-demo-toggle" data-testid="btn-demo-toggle" class="btn-bordered hidden">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4.5 3.3a.75.75 0 0 1 1.13-.65l7.2 4.7a.75.75 0 0 1 0 1.3l-7.2 4.7A.75.75 0 0 1 4.5 12.7V3.3z" />
+              </svg>
+              <span>デモ再生</span>
+            </button>
+          </div>
+
+          <div class="transcript-bar-tools">
+            <button type="button" id="btn-transcript-more" data-testid="btn-transcript-more" class="context-open-btn meeting-only" aria-haspopup="menu" aria-expanded="false" title="目印を付ける、発言を手で足す、文字起こしを消す">その他</button>
+            <button type="button" id="btn-open-context" data-testid="btn-open-context" class="context-open-btn" title="クライアント名、話している人、話す内容などの前提を書く">前提</button>
+            <button type="button" id="btn-add-marker" class="toolbar-icon-btn shoot-only" title="現在時刻に収録マーカーを挿入 (M)" aria-label="収録マーカーを挿入">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 2.5h8v11L8 10.5 4 13.5v-11z" />
+              </svg>
+            </button>
+
+            <button type="button" id="btn-add-manual-utterance" data-testid="btn-add-manual-utterance" class="toolbar-icon-btn prep-only shoot-only" title="発話を手動追加" aria-label="発話を手動追加">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <line x1="8" y1="3.5" x2="8" y2="12.5" />
+                <line x1="3.5" y1="8" x2="12.5" y2="8" />
+              </svg>
+            </button>
+
+            <button type="button" id="btn-clear-transcript" data-testid="btn-clear-transcript" class="toolbar-icon-btn danger prep-only shoot-only" title="文字起こし履歴をクリア…" aria-label="文字起こし履歴をクリア">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.75 4.5h10.5" />
+                <path d="M6 4.5V3.25A1.25 1.25 0 0 1 7.25 2h1.5A1.25 1.25 0 0 1 10 3.25V4.5" />
+                <path d="M4.25 4.5l.65 8.1a1.25 1.25 0 0 0 1.25 1.15h3.7a1.25 1.25 0 0 0 1.25-1.15l.65-8.1" />
+                <line x1="6.75" y1="7" x2="6.75" y2="11.25" />
+                <line x1="9.25" y1="7" x2="9.25" y2="11.25" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 自動追従・リアルタイム自動配置・収録入力切替バー -->
+        <div class="transcript-mode-bar">
+          <div class="transcript-auto-group">
+            <button type="button" id="toggle-auto-follow" data-testid="toggle-auto-follow" class="transcript-toggle-pill on" role="switch" aria-checked="true" title="話している内容に近い枝を見つけて、発話とつなぎます (⌥⌘F)">
+              <span class="toggle-pill-dot" aria-hidden="true"></span>
+              <span>自動追従</span>
+            </button>
+            <button type="button" id="toggle-auto-place" data-testid="toggle-auto-place" class="transcript-toggle-pill" role="switch" aria-checked="false" title="話した内容がまとまったタイミングでAIがマップ全体を見て適切な枝へ自動構造化します">
+              <span class="toggle-pill-dot" aria-hidden="true"></span>
+              <span>自動配置</span>
+            </button>
+            <button type="button" id="btn-tidy" data-testid="btn-tidy" class="transcript-toggle-pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="tidy-popover" title="途中で切れた文をつなぎ、句読点と誤字を直します">
+              <span class="toggle-pill-dot" aria-hidden="true"></span>
+              <span>文の整理</span>
+            </button>
+            <span id="auto-place-status-wrap" data-testid="auto-place-status-wrap" class="auto-place-status-wrap hidden" aria-live="polite">
+              <span id="auto-place-status-text" data-testid="auto-place-status-text" class="auto-place-status-text tabular-num">待機 0</span>
+              <button type="button" id="btn-auto-place-now" data-testid="btn-auto-place-now" class="auto-place-now-btn" title="待っている発話を、今すぐ AI でマップへ配置します">配置</button>
+            </span>
+          </div>
+        </div>
+
+        <div id="origin-popover" data-testid="origin-popover" class="tidy-popover hidden" role="dialog" aria-label="前回のMTGの元の箇所">
+          <p id="origin-title" class="tidy-lead"></p>
+          <p id="origin-text" class="origin-text"></p>
+          <button type="button" id="btn-origin-open" class="btn-bordered tidy-action">元の箇所を開く</button>
+        </div>
+
+        <!-- 文の整理（確定した発話をつなぐ・句読点・誤字） -->
+        <div id="tidy-popover" data-testid="tidy-popover" class="tidy-popover hidden" role="dialog" aria-label="文の整理">
+          <p class="tidy-lead">途中で切れた文をつなぎ、句読点と誤字を AI が直します。もとの文字起こしは残るので、いつでも戻せます。</p>
+          <label class="tidy-check"><input type="checkbox" id="tidy-live" data-testid="tidy-live" /><span>録音しながら整理する</span></label>
+          <button type="button" id="btn-tidy-all" data-testid="btn-tidy-all" class="btn-bordered tidy-action">いまある文字起こしを整理</button>
+          <button type="button" id="btn-tidy-revert-all" data-testid="btn-tidy-revert-all" class="btn-bordered tidy-action">すべて原文に戻す</button>
+          <p id="tidy-status" class="tidy-status" aria-live="polite"></p>
+        </div>
+
+        <!-- 録る音の選択 -->
+        <div class="transcript-model-bar">
+          <span class="transcript-mode-label" id="recording-mode-label">録る音</span>
+          <div id="recording-mode-seg" data-testid="recording-mode-seg" class="rec-mode-seg" role="group" aria-labelledby="recording-mode-label">
+            <button type="button" class="rec-mode-btn active" data-rec-mode="mic" data-testid="rec-mode-mic" title="このマイクに入る音だけを録ります。イヤホンで通話しているとき、相手の声は入りません">マイクだけ</button>
+            <button type="button" class="rec-mode-btn" data-rec-mode="meeting" data-testid="rec-mode-meeting" title="自分のマイクに加えて、Zoom や Meet などパソコンから聞こえる通話相手の声も録ります">通話相手も</button>
+          </div>
+        </div>
+
+        <!-- オンデバイス Whisper モデル即時切替バー -->
+        <div class="transcript-model-bar">
+          <span class="transcript-mode-label">音声モデル</span>
+          <div class="whisper-model-wrap">
+            <button type="button" id="btn-whisper-model-pill" data-testid="btn-whisper-model-pill" class="whisper-model-pill" aria-haspopup="menu" aria-expanded="false" title="オンデバイス Whisper 音声モデルを確認・切替">
+              <span class="whisper-model-dot" aria-hidden="true"></span>
+              <span id="whisper-model-pill-label" class="tabular-num">Large Turbo Q5 · 574 MB</span>
+              <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 6.5L8 10l3.5-3.5" />
+              </svg>
+            </button>
+            <div id="whisper-model-popover" data-testid="whisper-model-popover" class="whisper-model-popover hidden" role="menu" aria-label="Whisper 音声認識モデル一覧"></div>
+          </div>
+        </div>
+
+        <!-- 録音中 15 秒無音警告バー -->
+        <div id="silence-warning-bar" data-testid="silence-warning-bar" class="silence-warning-bar hidden" role="status">
+          <span class="silence-warning-text">マイクに音が入っていません。マイク設定を確かめてください</span>
+          <button type="button" id="btn-open-mic-settings" class="silence-warning-btn">マイク設定</button>
+        </div>
+
+        <!-- 通話相手の音が取り込めない・届いていないときの知らせ -->
+        <div id="sysaudio-warning-bar" data-testid="sysaudio-warning-bar" class="silence-warning-bar hidden" role="status">
+          <span id="sysaudio-warning-text" class="silence-warning-text">通話相手の音を取り込めていません。いまはマイクだけ録音しています</span>
+          <button type="button" id="btn-open-sysaudio-settings" class="silence-warning-btn">許可を確認</button>
+        </div>
+
+        <!-- 話者絞り込みチップバー（2話者以上の発話がある時のみ表示） -->
+        <div id="speaker-filter-bar" data-testid="speaker-filter-bar" class="speaker-filter-bar hidden" role="toolbar" aria-label="話者で絞り込み">
+          <div id="speaker-filter-chips" class="speaker-filter-chips"></div>
+          <button type="button" id="btn-speaker-bulk-add" data-testid="btn-speaker-bulk-add" class="speaker-bulk-add-btn hidden" title="表示中の話者の発言をまとめてマップへ追加">一括追加</button>
+        </div>
+
+        <!-- 手動発話インライン入力（ヘッダーの ＋ 押下時のみ表示） -->
+        <form id="manual-form" class="manual-inline-form hidden">
+          <input type="text" id="manual-utterance-input" data-testid="manual-utterance-input" class="field-input" placeholder="発話テキストを入力（Enterで確定・Escで閉じる）" aria-label="発話を手動追加" autocomplete="off" />
+        </form>
+
+        <!-- 音声認識ロード状態・リアルタイム音量（動作中のみ表示） -->
+        <div id="whisper-status-box" class="whisper-status-box hidden">
+          <div class="whisper-status-row">
+            <span id="whisper-status-text">準備中…</span>
+            <span id="whisper-status-sub" class="tabular-num"></span>
+          </div>
+          <div class="vu-meter-track" id="vu-meter-track">
+            <div id="vu-meter-fill" class="vu-meter-fill"></div>
+          </div>
+          <!-- 録音中だけ出す、自分・通話相手それぞれの音量とミュート -->
+          <div id="channel-meters" data-testid="channel-meters" class="channel-meters hidden">
+            <div class="channel-row" id="channel-row-mic" data-channel="mic">
+              <span class="channel-name" id="channel-name-mic">自分</span>
+              <div class="vu-meter-track"><div id="channel-fill-mic" class="vu-meter-fill"></div></div>
+              <button type="button" class="channel-mute-btn" data-mute-channel="mic" data-testid="mute-mic" aria-pressed="false"><svg class="ico-sm ch-mute-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.75" y="2" width="4.5" height="7.5" rx="2.25" /><path d="M3.5 7.75a4.5 4.5 0 0 0 9 0" /><line x1="8" y1="12.25" x2="8" y2="14.25" /><line class="ch-mute-slash" x1="2.75" y1="2.75" x2="13.25" y2="13.25" /></svg><span class="ch-mute-label">ミュート</span></button>
+            </div>
+            <div class="channel-row" id="channel-row-system" data-channel="system">
+              <span class="channel-name" id="channel-name-system">通話相手</span>
+              <div class="vu-meter-track"><div id="channel-fill-system" class="vu-meter-fill"></div></div>
+              <button type="button" class="channel-mute-btn" data-mute-channel="system" data-testid="mute-system" aria-pressed="false"><svg class="ico-sm ch-mute-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.75 6.25h2.5L8.5 3.5v9L5.25 9.75h-2.5z" /><path d="M11 6a3 3 0 0 1 0 4" /><line class="ch-mute-slash" x1="2.75" y1="2.75" x2="13.25" y2="13.25" /></svg><span class="ch-mute-label">ミュート</span></button>
+            </div>
+            <p id="channel-mute-note" data-testid="channel-mute-note" class="channel-mute-note" role="status"></p>
+          </div>
+        </div>
+
+        <!-- 音声ファイル文字起こし進捗バー（処理中のみ表示） -->
+        <div id="audio-import-box" class="whisper-status-box hidden">
+          <div class="whisper-status-row">
+            <span id="audio-import-text">音声ファイルを文字起こし中…</span>
+            <button type="button" id="btn-cancel-audio-import" class="pane-mini-btn">キャンセル</button>
+          </div>
+          <div class="vu-meter-track">
+            <div id="audio-import-fill" class="vu-meter-fill"></div>
+          </div>
+        </div>
+
+        <!-- 自動追従「提案だけ」モードの提案エリア -->
+        <div id="follow-suggestions-box" class="follow-suggestions-box hidden"></div>
+
+        <!-- 発話ストリーム一覧（カード枠なしのフラットリスト） -->
+        <div id="transcript-list" class="transcript-list"></div>
+
+        <!-- 上方向スクロール閲覧中の「最新へ戻る」フローティングボタン -->
+        <button type="button" id="btn-transcript-jump-latest" data-testid="btn-transcript-jump-latest" class="transcript-jump-btn hidden">
+          <span>最新の文字起こしへ</span>
+          <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="3" x2="8" y2="12.5" />
+            <path d="M4.5 9.25L8 12.75l3.5-3.5" />
+          </svg>
+        </button>
+
+        <!-- 仮置きトレイ（Inbox・折りたたみ式・右のマップへドラッグ＆ドロップ配置可能） -->
+        <div id="inbox-tray" data-testid="inbox-tray" class="inbox-tray is-collapsed">
+          <button type="button" id="btn-inbox-toggle" data-testid="btn-inbox-toggle" class="inbox-tray-header" aria-expanded="false">
+            <span class="inbox-tray-title-group">
+              <svg class="ico-sm inbox-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 4.5L9.5 8 6 11.5" />
+              </svg>
+              <span>仮置きトレイ</span>
+              <span id="inbox-count" data-testid="inbox-count" class="inbox-count tabular-num">0</span>
+            </span>
+            <span class="inbox-tray-hint">S で仮置き</span>
+          </button>
+          <div id="inbox-list" data-testid="inbox-list" class="inbox-list hidden"></div>
+        </div>
+      </section>
+
+      <div id="resizer-transcript" data-testid="resizer-transcript" class="pane-resizer" data-resize-target="transcript" role="separator" aria-orientation="vertical" aria-label="文字起こしペインの幅を調整" title="ドラッグで幅を調整（ダブルクリックで初期幅へ戻す）" tabindex="0"></div>
+
+      <!-- 右メイン領域：マインドマップキャンバス（XMind ロジック図スタイル） -->
+      <main id="mindmap-canvas" data-testid="mindmap-canvas" data-pane="canvas" class="mindmap-canvas no-grid is-active-pane" tabindex="0">
+        <!-- 左上 3ビュー瞬時切替（マップ / アウトライン / マトリクス表：⌃1 / ⌃2 / ⌃3） -->
+        <div id="view-mode-seg" data-testid="view-mode-seg" class="view-mode-bar" role="tablist" aria-label="表示ビュー">
+          <button type="button" class="view-mode-btn active" role="tab" data-view-mode="map" data-testid="view-mode-map" aria-selected="true" title="マインドマップ表示 (⌃1)">マップ</button>
+          <button type="button" class="view-mode-btn" role="tab" data-view-mode="outline" data-testid="view-mode-outline" aria-selected="false" title="キーボード・アウトライナー表示 (⌃2)">アウトライン</button>
+          <button type="button" class="view-mode-btn" role="tab" data-view-mode="matrix" data-testid="view-mode-matrix" aria-selected="false" title="構造比較マトリクス表 (⌃3)">マトリクス</button>
+          <button type="button" id="view-mode-minutes" class="view-mode-btn hidden" role="tab" data-view-mode="minutes" data-testid="view-mode-minutes" aria-selected="false" title="会議のまとめ (⌃4)">議事録</button>
+        </div>
+
+        <!-- 横断検索・置換バー（⌘F / ⌥⌘R で表示・右上ツールバー直下へ非重複配置） -->
+        <div id="find-bar" data-testid="find-bar" class="find-bar hidden" role="search" aria-label="横断検索と置換">
+          <div class="find-bar-row find-search-row">
+            <button type="button" id="btn-find-toggle-replace" data-testid="btn-find-toggle-replace" class="canvas-icon-btn find-toggle-replace-btn" aria-expanded="false" aria-controls="find-replace-row" title="置換を表示 / 隠す (⌥⌘R)" aria-label="置換を表示または隠す">
+              <svg class="ico-sm find-chevron-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 4.5L9.5 8 6 11.5" />
+              </svg>
+            </button>
+            <div class="find-input-wrap">
+              <svg class="ico-sm find-leading-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.5" />
+                <line x1="10.4" y1="10.4" x2="14" y2="14" />
+              </svg>
+              <input type="text" id="find-input" data-testid="find-input" class="find-input" placeholder="マップ・台本・文字起こしを検索…" aria-label="検索語句" autocomplete="off" />
+            </div>
+            <span id="find-counts" data-testid="find-counts" class="find-counts tabular-num"></span>
+            <button type="button" id="btn-find-prev" data-testid="btn-find-prev" class="canvas-icon-btn" title="前へ (⇧⌘G)" aria-label="前の一致へ">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4.5 9.5L8 6l3.5 3.5" /></svg>
+            </button>
+            <button type="button" id="btn-find-next" data-testid="btn-find-next" class="canvas-icon-btn" title="次へ (⌘G)" aria-label="次の一致へ">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>
+            </button>
+            <button type="button" id="btn-find-close" data-testid="btn-find-close" class="canvas-icon-btn" title="検索を閉じる (Esc)" aria-label="検索を閉じる">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" /></svg>
+            </button>
+          </div>
+          <div id="find-replace-row" data-testid="find-replace-row" class="find-replace-row hidden">
+            <div class="find-replace-main">
+              <span class="find-replace-spacer" aria-hidden="true">
+                <svg class="ico-sm find-leading-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 5.5h8.5L9.5 3.5" />
+                  <path d="M13 10.5H4.5l2 2" />
+                </svg>
+              </span>
+              <div class="find-input-wrap">
+                <input type="text" id="replace-input" data-testid="replace-input" class="find-input" placeholder="置換後の文字列（空欄で削除）…" aria-label="置換後の文字列" autocomplete="off" />
+              </div>
+              <button type="button" id="btn-replace-one" data-testid="btn-replace-one" class="find-action-btn" title="現在の一致を置換 (↩)">置換</button>
+              <button type="button" id="btn-replace-all" data-testid="btn-replace-all" class="find-action-btn primary" title="対象範囲をすべて置換 (⌘↩)">すべて置換</button>
+            </div>
+            <div class="find-replace-scope">
+              <div class="find-scope-left">
+                <span class="find-scope-label">対象: マップ・台本</span>
+                <label class="find-scope-toggle" title="文字起こしの発話テキストも置換対象に含める（既定オフ）">
+                  <input type="checkbox" id="chk-replace-transcript" data-testid="chk-replace-transcript" />
+                  <span>文字起こしも</span>
+                </label>
+              </div>
+              <span id="find-scope-summary" data-testid="find-scope-summary" class="find-scope-summary tabular-num"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- パン＆ズーム適用レイヤー（パンとズームを分離し WebKit で完全ベクター高精細描画） -->
+        <div id="canvas-stage" class="canvas-stage">
+          <div id="canvas-zoom-layer" class="canvas-zoom-layer">
+            <div id="boundaries-layer" class="boundaries-layer"></div>
+            <svg id="edges-svg" class="edges-svg"></svg>
+            <div id="nodes-layer"></div>
+            <!-- ドロップ時の非破壊オーバーレイ（dragover 時にノードDOMを再構築しない） -->
+            <div id="node-drop-overlay" class="node-drop-overlay hidden">
+              <div id="node-drop-child-label" class="node-drop-child">原文ブロックとして追加</div>
+              <div id="node-drop-spoken-zone" class="node-drop-spoken hidden" data-drop-spoken-overlay="true">発話をつなぐ</div>
+            </div>
+            <!-- 兄弟並び替えドロップ時の挿入位置インジケーター線 -->
+            <div id="reorder-drop-indicator" class="reorder-drop-indicator hidden" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- アウトラインビュー（マップと 100% 双方向同期・キーボード完結操作） -->
+        <div id="outline-view" data-testid="outline-view" class="alt-canvas-view outline-view hidden" tabindex="0" aria-label="アウトライン表示">
+          <div class="alt-view-header">
+            <div class="alt-view-title-group">
+              <span id="outline-view-title" class="alt-view-title">アウトライン</span>
+              <span class="alt-view-hint">Tab / ⇧Tab 階層変更 · ⌥↑↓ 並び替え · Enter 編集<span class="shoot-only"> · 1 まだ · 2 済</span></span>
+            </div>
+            <button type="button" id="btn-outline-add-root-child" class="btn-bordered">項目を追加</button>
+          </div>
+          <div id="outline-tree-list" data-testid="outline-tree-list" class="outline-tree-list"></div>
+        </div>
+
+        <!-- マトリクス表ビュー（第1階層＝行 × 共通観点またはステータス＝列・100% 双方向同期） -->
+        <div id="matrix-view" data-testid="matrix-view" class="alt-canvas-view matrix-view hidden" tabindex="0" aria-label="マトリクス表表示">
+          <div class="alt-view-header">
+            <div class="alt-view-title-group">
+              <span id="matrix-view-title" class="alt-view-title">マトリクス表</span>
+              <span class="alt-view-hint">ダブルクリックで編集 · ＋ で追加<span class="shoot-only"> · 丸をクリックで まだ / 済</span></span>
+            </div>
+            <div class="matrix-header-actions">
+              <div id="matrix-col-mode-seg" class="canvas-segmented shoot-only" role="group" aria-label="マトリクス列モード">
+                <button type="button" class="canvas-seg-item active" data-matrix-mode="aspect" data-testid="matrix-mode-aspect" title="第2階層の共通観点で列を構成">観点別</button>
+                <button type="button" class="canvas-seg-item" data-matrix-mode="status" data-testid="matrix-mode-status" title="「まだ」と「済」で列を分ける">状態別</button>
+              </div>
+              <button type="button" id="btn-matrix-add-row" data-testid="btn-matrix-add-row" class="btn-bordered">＋ 行を追加</button>
+            </div>
+          </div>
+          <div id="matrix-table-wrap" data-testid="matrix-table-wrap" class="matrix-table-wrap"></div>
+        </div>
+
+        <!-- 議事録（録音を止めた後に AI がまとめる・自分用） -->
+        <div id="minutes-view" data-testid="minutes-view" class="alt-canvas-view minutes-view hidden" tabindex="0" aria-label="議事録"></div>
+
+        <!-- 会議：用意した議題の残りと、いまの話題 -->
+        <div id="map-status-bar" data-testid="map-status-bar" class="map-status-bar meeting-only">
+          <span id="now-topic-label" data-testid="now-topic-label" class="now-topic-label hidden" role="status"></span>
+          <button type="button" id="btn-topic-status" data-testid="btn-topic-status" class="topic-status-btn hidden" aria-haspopup="dialog" aria-expanded="false" aria-controls="topic-popover"></button>
+        </div>
+
+        <!-- 空白ドラッグ矩形選択（ラバーバンド） -->
+        <div id="marquee-box" data-testid="marquee-box" class="marquee-box hidden" aria-hidden="true"></div>
+
+        <!-- ブランチ・フォーカスモード解除バナー（⇧⌘F） -->
+        <div id="focus-branch-banner" data-testid="focus-branch-banner" class="focus-branch-banner hidden" role="status">
+          <span id="focus-branch-label" class="focus-branch-label"></span>
+          <button type="button" id="btn-exit-focus-branch" class="focus-branch-exit-btn" title="全体表示へ戻す (Esc / ⇧⌘F)">全体へ戻す</button>
+        </div>
+
+        <!-- 複数選択フローティングアクションバー（2件以上選択時のみ表示） -->
+        <div id="multi-select-bar" data-testid="multi-select-bar" class="multi-select-bar hidden" role="toolbar" aria-label="複数選択操作">
+          <span id="multi-select-count" class="multi-select-count tabular-num">0件選択中</span>
+          <span class="toolbar-sep" aria-hidden="true"></span>
+          <button type="button" class="multi-bar-btn shoot-only" data-multi-status="todo" title="選んだ話題をすべて「まだ」に (1)">まだ</button>
+          <button type="button" class="multi-bar-btn shoot-only" data-multi-status="spoken" title="選んだ話題をすべて「済」に (2)">済</button>
+          <span class="toolbar-sep shoot-only" aria-hidden="true"></span>
+          <button type="button" id="btn-multi-summary" data-testid="btn-multi-summary" class="multi-bar-btn" title="選択した兄弟ノードを右側の括弧 } でまとめる (⇧⌘B)">括弧まとめ</button>
+          <button type="button" id="btn-multi-ai-summary" data-testid="btn-multi-ai-summary" class="multi-bar-btn accent" title="選択ノードの内容から AI が1行の結論サマリー括弧 } を自動生成">AIで結論まとめ</button>
+          <button type="button" id="btn-multi-expand-note" data-testid="btn-multi-expand-note" class="multi-bar-btn hidden" title="選択中トピックの補足メモを子ノードへ展開">メモを子展開</button>
+          <button type="button" id="btn-multi-boundary" class="multi-bar-btn" title="選択中を範囲囲み (⌘B)">囲み</button>
+          <button type="button" id="btn-multi-delete" class="multi-bar-btn danger" title="選択中を削除 (⌫)">削除</button>
+          <button type="button" id="btn-multi-clear" class="multi-bar-btn" title="選択解除 (Esc)">解除</button>
+        </div>
+
+        <!-- 右下 俯瞰ミニマップ（移動中のみ自動表示・不透明クリーンサーフェス） -->
+        <div id="canvas-minimap" data-testid="canvas-minimap" class="canvas-minimap" aria-label="俯瞰ミニマップ">
+          <canvas id="minimap-canvas" width="376" height="248"></canvas>
+          <div id="minimap-viewport" class="minimap-viewport"></div>
+        </div>
+
+        <!-- 右上フローティングツールバー -->
+        <div class="canvas-toolbar" id="canvas-toolbar">
+          <!-- 原文を左・既定アクティブに配置（aiEnabled: false 時は非表示） -->
+          <div id="canvas-drop-mode-seg" class="canvas-segmented shoot-only" role="group" aria-label="追加形式">
+            <button type="button" id="drop-mode-raw" data-testid="drop-mode-raw" class="canvas-seg-item active" title="原文のまま追加 (⌥⌘A)">原文</button>
+            <button type="button" id="drop-mode-summarize" data-testid="drop-mode-summarize" class="canvas-seg-item" title="AI要約して追加 (⌥⌘A)">要約</button>
+          </div>
+
+          <div id="canvas-drop-mode-sep" class="toolbar-sep shoot-only" aria-hidden="true"></div>
+
+          <button type="button" id="btn-add-floating" data-testid="btn-add-floating" class="canvas-tool-btn prep-only shoot-only" title="独立トピックを追加 (⇧⌘N・空白をダブルクリック)" aria-label="独立トピックを追加">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.25" y="3.25" width="11.5" height="9.5" rx="2.2" />
+              <line x1="8" y1="5.75" x2="8" y2="10.25" />
+              <line x1="5.75" y1="8" x2="10.25" y2="8" />
+            </svg>
+            <span class="canvas-tool-label">独立</span>
+          </button>
+
+          <button type="button" id="btn-fold-menu" data-testid="btn-fold-menu" class="canvas-tool-btn prep-only shoot-only" aria-haspopup="menu" aria-expanded="false" title="階層ごとに折りたたみ・展開 (⌥⌘1 / ⌥⌘2)" aria-label="階層折りたたみメニュー">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 4h11" />
+              <path d="M5 8h8.5" />
+              <path d="M7.5 12h6" />
+              <path d="M2.5 8l1.2 1.2L5 8" />
+            </svg>
+            <span class="canvas-tool-label">階層</span>
+            <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 6.5L8 10l3.5-3.5" />
+            </svg>
+          </button>
+
+          <button type="button" id="btn-focus-pending" data-testid="btn-focus-pending" class="canvas-tool-btn shoot-only" aria-pressed="false" title="まだの話題だけを目立たせる (⌥F)" aria-label="まだの話題だけを目立たせる">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.5" />
+              <circle cx="8" cy="8" r="2" />
+            </svg>
+            <span class="canvas-tool-label">まだ</span>
+          </button>
+
+          <button type="button" id="btn-auto-layout" data-testid="btn-auto-layout" class="canvas-tool-btn prep-only" title="自動整列（選択中は中央へ ／ 2連打で全体表示） (⌥⌘L)" aria-label="自動整列">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="3.5" cy="8" r="1.5" />
+              <circle cx="12.5" cy="4" r="1.5" />
+              <circle cx="12.5" cy="12" r="1.5" />
+              <path d="M5 8h2.5c1 0 1.5-.5 1.5-1.5v-1c0-1 .5-1.5 1.5-1.5H11" />
+              <path d="M7.5 8c1 0 1.5.5 1.5 1.5v1c0 1 .5 1.5 1.5 1.5H11" />
+            </svg>
+            <span class="canvas-tool-label">自動整列</span>
+          </button>
+
+          <div class="toolbar-sep" aria-hidden="true"></div>
+
+          <div class="canvas-zoom-group">
+            <button type="button" id="btn-zoom-out" class="canvas-icon-btn shoot-only" title="縮小 (⌘-)" aria-label="縮小">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <line x1="3.5" y1="8" x2="12.5" y2="8" />
+              </svg>
+            </button>
+            <button type="button" id="zoom-label" class="zoom-label shoot-only" title="100%にリセット (⌘0)">100%</button>
+            <button type="button" id="btn-zoom-in" class="canvas-icon-btn shoot-only" title="拡大 (⌘+)" aria-label="拡大">
+              <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <line x1="8" y1="3.5" x2="8" y2="12.5" />
+                <line x1="3.5" y1="8" x2="12.5" y2="8" />
+              </svg>
+            </button>
+            <button type="button" id="btn-fit-view" class="canvas-tool-btn" title="全体を表示 (⌘1)">
+              <span>全体</span>
+            </button>
+          </div>
+
+          <div class="toolbar-sep" aria-hidden="true"></div>
+
+          <button type="button" id="btn-open-shortcuts" class="canvas-icon-btn shoot-only" title="ショートカット一覧 (⌘/)" aria-label="ショートカット一覧">
+            <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="12" height="8" rx="1.5" />
+              <line x1="4.5" y1="7" x2="5.5" y2="7" />
+              <line x1="7.5" y1="7" x2="8.5" y2="7" />
+              <line x1="10.5" y1="7" x2="11.5" y2="7" />
+              <line x1="5" y1="9.5" x2="11" y2="9.5" />
+            </svg>
+          </button>
+
+          <button type="button" id="btn-canvas-nav-menu" data-testid="btn-canvas-nav-menu" class="canvas-icon-btn" title="表示と操作の設定" aria-label="表示と操作の設定" aria-haspopup="menu" aria-expanded="false">
+            <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="5" x2="13" y2="5" />
+              <circle cx="6" cy="5" r="1.5" fill="var(--bar-bg)" />
+              <line x1="3" y1="11" x2="13" y2="11" />
+              <circle cx="10.5" cy="11" r="1.5" fill="var(--bar-bg)" />
+            </svg>
+          </button>
+        </div>
+      </main>
+
+      <!-- 右サイド・ドロワー（インスペクタ ⌘I：境界ドラッグリサイズ対応・3タブ骨格 [詳細 | AI | 履歴]） -->
+      <div id="resizer-inspector" data-testid="resizer-inspector" class="pane-resizer hidden" data-resize-target="inspector" role="separator" aria-orientation="vertical" aria-label="右インスペクタの幅を調整" title="ドラッグで幅を調整（ダブルクリックで初期幅へ戻す）" tabindex="0"></div>
+
+      <aside id="inspector-pane" data-testid="inspector-pane" data-pane="inspector" class="inspector-pane hidden" tabindex="-1" aria-label="インスペクタ">
+        <div class="inspector-header">
+          <span id="inspector-title" data-testid="inspector-title" class="inspector-title meeting-only">AIに相談</span>
+          <div class="inspector-tabs shoot-only" role="tablist" aria-label="インスペクタタブ">
+            <button type="button" class="inspector-tab-btn active" role="tab" data-inspector-tab="detail" data-testid="inspector-tab-detail" title="詳細インスペクタ (⌘I)" aria-selected="true">詳細</button>
+            <button type="button" class="inspector-tab-btn" role="tab" data-inspector-tab="ai" data-testid="inspector-tab-ai" title="AIに相談 (⌘L)" aria-selected="false">AIに相談</button>
+            <button type="button" class="inspector-tab-btn" role="tab" data-inspector-tab="context" data-testid="inspector-tab-context" title="この案件の前提" aria-selected="false">前提</button>
+            <button type="button" class="inspector-tab-btn" role="tab" data-inspector-tab="history" data-testid="inspector-tab-history" title="編集履歴 (⇧⌘H)" aria-selected="false">履歴</button>
+          </div>
+          <button type="button" id="btn-close-inspector" class="pane-icon-btn" title="右のペインを閉じる" aria-label="右のペインを閉じる">
+            <span class="meeting-only">閉じる</span>
+            <svg class="ico-sm shoot-only" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- タブ1：詳細（完全実装） -->
+        <div id="inspector-panel-detail" class="inspector-panel active" data-inspector-panel="detail">
+          <div id="inspector-empty" class="inspector-empty">
+            <p>トピックを選択すると、見出し・セリフ本文・紐づいた発話をここで編集できます。</p>
+          </div>
+
+          <div id="inspector-form" class="inspector-form hidden">
+            <div class="inspector-section">
+              <label for="inspector-label-input" class="inspector-field-label">見出し</label>
+              <input type="text" id="inspector-label-input" data-testid="inspector-label-input" class="field-input" placeholder="トピック見出し" autocomplete="off" />
+            </div>
+
+            <div id="inspector-status-section" class="inspector-section">
+              <div class="inspector-field-label">話したかどうか</div>
+              <div id="inspector-status-group" class="inspector-status-grid" role="group" aria-label="話したかどうか">
+                <button type="button" class="inspector-status-btn" data-insp-status="todo">まだ</button>
+                <button type="button" class="inspector-status-btn" data-insp-status="spoken">済</button>
+              </div>
+            </div>
+
+            <div class="inspector-section inspector-section-grow">
+              <div class="inspector-label-row">
+                <label for="inspector-note-textarea" class="inspector-field-label">補足メモ・セリフ</label>
+                <div class="inspector-label-actions">
+                  <button type="button" id="btn-inspector-expand-note" data-testid="btn-inspector-expand-note" class="inspector-inline-btn" title="このトピックの補足メモを子ノード群へ展開（⌘Z で元に戻せます）" disabled>子ノードに展開</button>
+                  <span id="inspector-note-chars" class="inspector-char-count tabular-num">0文字</span>
+                </div>
+              </div>
+              <textarea id="inspector-note-textarea" data-testid="inspector-note-textarea" class="inspector-textarea" rows="8" placeholder="演者に伝えたいセリフ本文や撮影メモを入力…（自動保存・カンペへ即時反映）"></textarea>
+              <div class="inspector-note-footer">
+                <button type="button" id="btn-inspector-expand-all-notes" data-testid="btn-inspector-expand-all-notes" class="inspector-sub-action-btn" title="マップ内のすべての台本補足メモを子ノードへ一括展開（発話原文メモは保護・⌘Z 1回で復元）">すべての補足メモを子ノードに展開</button>
+              </div>
+            </div>
+
+            <div class="inspector-section">
+              <div class="inspector-label-row">
+                <span class="inspector-field-label">紐づいた発話</span>
+                <span id="inspector-linked-count" class="inspector-char-count tabular-num">0件</span>
+              </div>
+              <div id="inspector-linked-list" data-testid="inspector-linked-list" class="inspector-linked-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ2：AI（内蔵 AI 操作ハーネス：CLI 自動検出・参照フォルダ・@枝補完・差分ハイライト・論点提案） -->
+        <div id="inspector-panel-ai" class="inspector-panel inspector-panel-ai hidden" data-inspector-panel="ai">
+
+          <div class="ai-quick-chips shoot-only" role="group" aria-label="ワンクリック整理">
+            <button type="button" class="ai-chip-btn" data-ai-preset="openers" data-testid="ai-chip-openers">各項目の話し始めを作成</button>
+            <button type="button" class="ai-chip-btn" data-ai-preset="notes" data-testid="ai-chip-notes">台本から要点を補足メモに追加</button>
+            <button type="button" class="ai-chip-btn" data-ai-preset="transcript" data-testid="ai-chip-transcript">文字起こしをマップへ反映</button>
+          </div>
+
+          <div id="ai-chat-list" data-testid="ai-chat-list" class="ai-chat-list" aria-live="polite">
+            <div class="ai-chat-empty" id="ai-chat-empty">
+              <p class="ai-chat-empty-title">会議やマップについて聞けます</p>
+              <p class="ai-chat-empty-desc">日本語での指示や、Google ドキュメントなどの URL を送ると、マップを作ったり直したりします。変えた所は「元に戻す」か ⌘Z で戻せます。@ で枝を指定できます。</p>
+            </div>
+          </div>
+
+          <!-- 場面に合わせた聞き方の候補（会議だけ） -->
+          <div id="ai-suggest-list" data-testid="ai-suggest-list" class="ai-suggest-list meeting-only" role="group" aria-label="聞き方の候補"></div>
+
+          <div class="ai-composer-wrap">
+            <details class="ai-more">
+              <summary>資料とマップの作り方</summary>
+            <div class="ai-ref-wrap">
+              <button type="button" id="btn-ai-ref-dir" data-testid="btn-ai-ref-dir" class="ai-ref-btn" title="企画書・過去議事録などのローカルフォルダを AI 参照資料として紐づけ">
+                <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.25 4.25A1.25 1.25 0 0 1 3.5 3h2.9l1.35 1.5h4.75a1.25 1.25 0 0 1 1.25 1.25v5.75A1.25 1.25 0 0 1 12.5 12.75h-9A1.25 1.25 0 0 1 2.25 11.5V4.25z" />
+                </svg>
+                <span id="ai-ref-dir-label">資料</span>
+              </button>
+              <button type="button" id="btn-ai-ref-clear" class="ai-ref-clear hidden" title="参照フォルダの紐づけを解除" aria-label="参照フォルダの紐づけを解除">
+                <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                  <line x1="4.5" y1="4.5" x2="11.5" y2="11.5" /><line x1="11.5" y1="4.5" x2="4.5" y2="11.5" />
+                </svg>
+              </button>
+            </div>
+          <div class="ai-style-bar">
+            <label for="ai-output-profile-select" class="ai-style-label">出力スタイル</label>
+            <div class="ai-style-select-wrap">
+              <select id="ai-output-profile-select" data-testid="ai-output-profile-select" class="ai-style-select" aria-label="マインドマップ出力スタイルを選択"></select>
+              <svg class="select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 6.5L8 10l3.5-3.5" />
+              </svg>
+            </div>
+          </div>
+            </details>
+            <div id="ai-mention-menu" data-testid="ai-mention-menu" class="ai-mention-menu hidden" role="listbox" aria-label="@メンション候補"></div>
+            <div id="ai-mention-chips" class="ai-mention-chips hidden" aria-label="選択中のメンション"></div>
+            <div class="ai-composer-box">
+              <textarea id="ai-chat-input" data-testid="ai-chat-input" class="ai-chat-input" rows="2" placeholder="会議やマップについて聞く"></textarea>
+              <div class="ai-composer-footer">
+                <div class="ai-composer-tools">
+            <div class="ai-engine-wrap">
+              <button type="button" id="btn-ai-engine-pill" data-testid="btn-ai-engine-pill" class="ai-engine-pill" title="クリックで接続 AI エンジン・モデル・思考レベルを切り替え" aria-haspopup="menu" aria-expanded="false">
+                <span class="ai-engine-dot" aria-hidden="true"></span>
+                <span id="ai-engine-label">検出中…</span>
+                <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4.5 6.5L8 10l3.5-3.5" />
+                </svg>
+              </button>
+              <div id="ai-engine-popover" data-testid="ai-engine-popover" class="ai-engine-popover hidden" role="menu" aria-label="AI エンジン・モデル・思考レベル切替"></div>
+            </div>
+                  <button type="button" id="btn-ai-mention-trigger" data-testid="btn-ai-mention-trigger" class="ai-tool-btn" title="@枝・文字起こし・仮置きトレイを挿入">@</button>
+                  <button type="button" id="btn-inspector-ai-summarize" class="ai-tool-btn" title="選択中の原文トピックを要約">要約</button>
+                  <button type="button" id="btn-inspector-ai-revert" class="ai-tool-btn" title="選択中の要約トピックを原文へ戻す">原文</button>
+                </div>
+                <button type="button" id="btn-ai-send" data-testid="btn-ai-send" class="ai-send-btn" title="送る (Enter)">送る</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ：前提（案件ごと。すべて任意で、録音の前でも途中でも書ける） -->
+        <div id="inspector-panel-context" class="inspector-panel hidden" data-inspector-panel="context">
+          <div class="rec-mode-seg ctx-section-seg" role="group" aria-label="前提の種類">
+            <button type="button" class="rec-mode-btn active" data-ctx-section="basic" aria-pressed="true">話の内容</button>
+            <button type="button" class="rec-mode-btn" data-ctx-section="refs" data-testid="ctx-section-refs" aria-pressed="false">前回のMTG</button>
+            <button type="button" class="rec-mode-btn" data-ctx-section="plan" data-testid="ctx-section-plan" aria-pressed="false">マップの作り方</button>
+          </div>
+          <div class="inspector-form" data-ctx-panel="basic">
+          <p class="context-lead">書いた内容は、文字起こし・話者の名前・要約・マップの自動配置・AIチャットで使います。空欄があってもかまいません。</p>
+            <div class="inspector-section">
+              <label for="ctx-client" class="inspector-field-label">クライアント</label>
+              <input type="text" id="ctx-client" data-testid="ctx-client" data-context-key="client" class="field-input" placeholder="例：株式会社サンプル" autocomplete="off" />
+            </div>
+            <div class="inspector-section">
+              <label for="ctx-self" class="inspector-field-label">話している人（自分側）</label>
+              <input type="text" id="ctx-self" data-testid="ctx-self" data-context-key="selfMembers" class="field-input" placeholder="例：山田、佐藤" autocomplete="off" />
+            </div>
+            <div class="inspector-section">
+              <label for="ctx-other" class="inspector-field-label">話している人（相手側）</label>
+              <input type="text" id="ctx-other" data-testid="ctx-other" data-context-key="otherMembers" class="field-input" placeholder="例：高橋さん、伊藤さん" autocomplete="off" />
+            </div>
+            <div class="inspector-section">
+              <label for="ctx-topic" class="inspector-field-label">話す内容</label>
+              <textarea id="ctx-topic" data-testid="ctx-topic" data-context-key="topic" class="inspector-textarea context-textarea" rows="2" placeholder="例：春の撮影の日程と予算"></textarea>
+            </div>
+            <div class="inspector-section">
+              <label for="ctx-terms" class="inspector-field-label">よく出る固有名詞</label>
+              <textarea id="ctx-terms" data-testid="ctx-terms" data-context-key="terms" class="inspector-textarea context-textarea" rows="2" placeholder="例：人名、商品名、専門用語を「、」で区切る"></textarea>
+            </div>
+            <div class="inspector-section">
+              <label for="ctx-memo" class="inspector-field-label">メモ</label>
+              <textarea id="ctx-memo" data-testid="ctx-memo" data-context-key="memo" class="inspector-textarea context-textarea" rows="3" placeholder="例：前回は見積もりの再提出を頼まれている"></textarea>
+            </div>
+
+          </div>
+          <div class="inspector-form hidden" data-ctx-panel="refs">
+            <div class="inspector-section">
+              <p class="context-lead">付けた案件だけを AI に渡します。長いときは、先に AI が要約します。</p>
+              <div id="ctx-ref-list" class="ctx-ref-list"></div>
+              <select id="ctx-ref-add" data-testid="ctx-ref-add" class="field-input" aria-label="参照する過去の案件を選ぶ"></select>
+            </div>
+
+          </div>
+          <div class="inspector-form hidden" data-ctx-panel="plan">
+            <div class="inspector-section">
+              <span class="inspector-field-label" id="ctx-map-mode-label">話した内容の入れ方</span>
+              <div class="rec-mode-seg ctx-map-mode" role="group" aria-labelledby="ctx-map-mode-label">
+                <button type="button" class="rec-mode-btn active" data-map-mode="auto" data-testid="map-mode-auto">枝も AI が作る</button>
+                <button type="button" class="rec-mode-btn" data-map-mode="frame" data-testid="map-mode-frame">用意した枝だけ</button>
+              </div>
+              <p id="ctx-frame-note" class="context-lead"></p>
+              <details class="tpl-script-details">
+                <summary class="tpl-script-summary">枝をまとめて用意</summary>
+                <textarea id="ctx-frame-text" data-testid="ctx-frame-text" class="inspector-textarea" rows="6" aria-label="枝の名前" placeholder="1行に1つ。字下げすると中項目になります&#10;日程&#10;  撮影日&#10;  準備&#10;予算"></textarea>
+                <div class="ctx-actions">
+                  <button type="button" id="btn-ctx-frame-add" data-testid="btn-ctx-frame-add" class="btn-bordered">マップに足す</button>
+                </div>
+              </details>
+              <button type="button" id="btn-ctx-frame-save" class="btn-bordered tidy-action" title="いまの大項目と中項目を、新規作成で選べるテンプレートに保存します">いまの枝をテンプレートに保存</button>
+            </div>
+            <div class="inspector-section">
+              <label for="ctx-map-instruction" class="inspector-field-label">作り方の指定（任意）</label>
+              <textarea id="ctx-map-instruction" data-testid="ctx-map-instruction" class="inspector-textarea context-textarea" rows="3" placeholder="例：前回の宿題の進み具合から始める。決定事項と宿題で分ける"></textarea>
+              <select id="ctx-plan-saved" data-testid="ctx-plan-saved" class="field-input" aria-label="保存した指定から入れる"></select>
+              <div class="ctx-actions">
+                <button type="button" id="btn-ctx-plan-save" data-testid="btn-ctx-plan-save" class="btn-bordered">この指定を保存</button>
+              </div>
+              <button type="button" id="btn-ctx-draft" data-testid="btn-ctx-draft" class="btn-bordered tidy-action" title="前提・前回のMTG・指定をもとに、AI がマップの枝を作ります。⌘Z で戻せます">この内容でマップの枝を作る</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ3：履歴（スプレッドシート式 時間帯別・折りたたみ軽量編集履歴 ⇧⌘H） -->
+        <div id="inspector-panel-history" class="inspector-panel inspector-panel-history hidden" data-inspector-panel="history">
+          <div class="inspector-history-actions">
+            <button type="button" id="btn-inspector-undo" class="btn-bordered" title="取り消す (⌘Z)">取り消す</button>
+            <button type="button" id="btn-inspector-redo" class="btn-bordered" title="やり直す (⇧⌘Z)">やり直す</button>
+          </div>
+          <div class="history-meta-bar">
+            <span id="history-meta-count" class="history-meta-text tabular-num">0件の変更履歴</span>
+            <span id="history-meta-size" class="history-meta-text tabular-num">差分保存</span>
+          </div>
+          <div id="inspector-history-list" data-testid="inspector-history-list" class="inspector-history-list"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ==================== 統合ファイルメニュー（読込・音声文字起こし・9形式書出・保存フォルダ） ==================== -->
+  <div id="file-dropdown" data-testid="file-dropdown" class="popover-menu popover-file hidden" role="menu">
+    <div class="popover-section-label">読み込み</div>
+    <button type="button" id="btn-file-create-from-url" data-testid="btn-file-create-from-url" class="popover-item" role="menuitem">
+      <span>URL からマップを作成…</span>
+    </button>
+    <button type="button" id="btn-xmind-import" data-testid="btn-xmind-import" class="popover-item popover-item-kbd" role="menuitem">
+      <span>XMind / JSON を開く…</span>
+      <kbd class="kbd-cap">⌘O</kbd>
+    </button>
+    <button type="button" id="btn-file-import-audio" class="popover-item popover-item-kbd" role="menuitem">
+      <span>音声ファイルから文字起こし…</span>
+      <kbd class="kbd-cap">⇧⌘O</kbd>
+    </button>
+    <button type="button" id="btn-file-import-zoom" data-testid="btn-file-import-zoom" class="popover-item" role="menuitem">
+      <span>Zoom 個別録音フォルダを取込…</span>
+    </button>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <div class="popover-section-label">書き出し</div>
+    <button type="button" id="btn-export-xmind" class="popover-item" role="menuitem"><span>XMind 形式 (.xmind)</span></button>
+    <button type="button" id="btn-export-json" class="popover-item" role="menuitem"><span>ScriptMap JSON (.json)</span></button>
+    <button type="button" id="btn-export-report" class="popover-item shoot-only" role="menuitem"><span>撮影進行レポート (.md)</span></button>
+    <button type="button" id="btn-export-markdown" class="popover-item" role="menuitem"><span>Markdown アウトライン (.md)</span></button>
+    <button type="button" id="btn-export-opml" class="popover-item" role="menuitem"><span>OPML アウトライン (.opml)</span></button>
+    <button type="button" id="btn-export-transcript-txt" class="popover-item" role="menuitem"><span>文字起こしテキスト (.txt)</span></button>
+    <button type="button" id="btn-export-srt" class="popover-item" role="menuitem"><span>SRT 字幕 (.srt)</span></button>
+    <button type="button" id="btn-export-png" class="popover-item" role="menuitem"><span>マップ画像 PNG (.png)</span></button>
+    <button type="button" id="btn-export-svg" class="popover-item" role="menuitem"><span>マップ画像 SVG (.svg)</span></button>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <button type="button" id="btn-file-reveal-folder" class="popover-item" role="menuitem"><span>保存データフォルダを開く</span></button>
+  </div>
+
+  <!-- ==================== 話題の一覧（撮影：まだの話題 ／ 会議：まだ話していない議題） ==================== -->
+  <div id="topic-popover" data-testid="topic-popover" class="popover-menu topic-popover hidden" role="dialog" aria-label="話題の一覧">
+    <div id="topic-popover-list" data-testid="topic-popover-list" class="topic-popover-list"></div>
+    <div class="topic-popover-foot shoot-only">
+      <span class="popover-section-label">マップで目立たせる</span>
+      <div class="segmented-control" role="group" aria-label="表示の絞り込み">
+        <button type="button" class="seg-item active" data-filter="all" data-testid="summary-filter-all" title="すべて表示 (⌥0)"><span>すべて</span></button>
+        <button type="button" class="seg-item" data-filter="todo" data-testid="summary-badge-todo" title="まだの話題だけ (⌥1)"><span>まだ</span><span class="seg-count" id="count-todo">0</span></button>
+        <button type="button" class="seg-item" data-filter="spoken" data-testid="summary-badge-spoken" title="済の話題だけ (⌥2)"><span>済</span><span class="seg-count" id="count-spoken">0</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 文字起こしの「その他」（会議） ==================== -->
+  <div id="transcript-more-menu" data-testid="transcript-more-menu" class="popover-menu hidden" role="menu" aria-label="文字起こしのその他">
+    <button type="button" class="popover-item popover-item-kbd" role="menuitem" data-more-click="btn-add-marker"><span>いまの時刻に目印を付ける</span><kbd class="kbd-cap">M</kbd></button>
+    <button type="button" class="popover-item" role="menuitem" data-more-click="btn-add-manual-utterance"><span>発言を手で足す</span></button>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <button type="button" class="popover-item" role="menuitem" data-more-click="btn-clear-transcript"><span>文字起こしを消す…</span></button>
+  </div>
+
+  <!-- ==================== 階層折りたたみポップオーバー（body直下 fixed） ==================== -->
+  <div id="fold-dropdown" class="popover-menu popover-fold hidden" role="menu" aria-label="階層折りたたみ">
+    <div class="popover-section-label">階層ごとに一括折りたたみ</div>
+    <button type="button" id="btn-fold-level-1" data-testid="btn-fold-level-1" class="popover-item popover-item-kbd" role="menuitem">
+      <span>第1階層までたたむ（大章のみ）</span>
+      <kbd class="kbd-cap">⌥⌘1</kbd>
+    </button>
+    <button type="button" id="btn-fold-level-2" data-testid="btn-fold-level-2" class="popover-item popover-item-kbd" role="menuitem">
+      <span>第2階層までたたむ（動画・項目一覧）</span>
+      <kbd class="kbd-cap">⌥⌘2</kbd>
+    </button>
+    <button type="button" id="btn-fold-level-3" data-testid="btn-fold-level-3" class="popover-item popover-item-kbd" role="menuitem">
+      <span>第3階層までたたむ</span>
+      <kbd class="kbd-cap">⌥⌘3</kbd>
+    </button>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <button type="button" id="btn-fold-selected" class="popover-item popover-item-kbd" role="menuitem">
+      <span>選択ブランチをたたむ / 開く</span>
+      <kbd class="kbd-cap">⌥.</kbd>
+    </button>
+    <button type="button" id="btn-fold-unfold-all" data-testid="btn-fold-unfold-all" class="popover-item popover-item-kbd" role="menuitem">
+      <span>すべてのブランチを展開</span>
+      <kbd class="kbd-cap">⌥⇧.</kbd>
+    </button>
+    <div class="popover-divider shoot-only" aria-hidden="true"></div>
+    <button type="button" id="btn-fold-completed" data-testid="btn-fold-completed" class="popover-item popover-item-kbd shoot-only" role="menuitem">
+      <span>済の枝をたたむ</span>
+      <kbd class="kbd-cap">⌥⌘D</kbd>
+    </button>
+  </div>
+
+  <!-- ==================== キャンバス操作設定ポップオーバー（body直下 fixed） ==================== -->
+  <div id="canvas-nav-dropdown" class="popover-menu popover-nav hidden" role="menu" aria-label="表示・操作設定">
+    <div class="popover-section-label">外観モード (⇧⌘L)</div>
+    <div id="theme-switcher" class="popover-seg-row" role="group" aria-label="外観モード">
+      <button type="button" class="popover-seg-btn theme-seg-btn" data-theme-mode="light" data-testid="theme-btn-light">ライト</button>
+      <button type="button" class="popover-seg-btn theme-seg-btn" data-theme-mode="dark" data-testid="theme-btn-dark">ダーク</button>
+      <button type="button" class="popover-seg-btn theme-seg-btn active" data-theme-mode="system" data-testid="theme-btn-system">自動</button>
+    </div>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <div class="popover-section-label">発言をマップに足すときの形</div>
+    <div class="popover-seg-row" role="group" aria-label="発言をマップに足すときの形">
+      <button type="button" class="popover-seg-btn" data-drop-default="raw" data-testid="nav-drop-raw">原文</button>
+      <button type="button" class="popover-seg-btn" data-drop-default="summary" data-testid="nav-drop-summary">要約</button>
+    </div>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <div class="popover-section-label">ホイール・トラックパッド操作</div>
+    <button type="button" id="btn-wheel-xmind" data-wheel-mode="xmind" data-testid="btn-wheel-xmind" class="popover-option-item active" role="menuitemradio" aria-checked="true">
+      <svg class="ico-sm popover-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 8.5l3 3 6-6.5" />
+      </svg>
+      <span class="popover-option-text">
+        <span class="popover-option-title">スクロールで移動（XMind 標準）</span>
+        <span class="popover-option-sub">2本指スクロールでパン / ピンチ・⌘+スクロールでズーム</span>
+      </span>
+    </button>
+    <button type="button" id="btn-wheel-zoom" data-wheel-mode="zoom" data-testid="btn-wheel-zoom" class="popover-option-item" role="menuitemradio" aria-checked="false">
+      <svg class="ico-sm popover-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 8.5l3 3 6-6.5" />
+      </svg>
+      <span class="popover-option-text">
+        <span class="popover-option-title">ホイールでズーム</span>
+        <span class="popover-option-sub">外付けマウス向け / 右ドラッグ・Space+ドラッグで移動</span>
+      </span>
+    </button>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <div class="popover-section-label">空白の左ドラッグ</div>
+    <div class="popover-seg-row" role="group" aria-label="空白ドラッグの動作">
+      <button type="button" class="popover-seg-btn active" data-blank-drag="marquee" data-testid="btn-blank-marquee">矩形選択</button>
+      <button type="button" class="popover-seg-btn" data-blank-drag="pan" data-testid="btn-blank-pan">パン移動</button>
+    </div>
+    <div class="popover-section-label">折り返し幅・幅揃え</div>
+    <div class="popover-seg-row" role="group" aria-label="トピック折り返し幅">
+      <button type="button" class="popover-seg-btn" data-wrap-width="compact">狭め</button>
+      <button type="button" class="popover-seg-btn active" data-wrap-width="normal">標準</button>
+      <button type="button" class="popover-seg-btn" data-wrap-width="wide">広め</button>
+    </div>
+    <label class="popover-toggle-row">
+      <span>兄弟ノードの幅を揃える</span>
+      <input type="checkbox" id="chk-align-widths" data-testid="chk-align-widths" checked />
+    </label>
+    <div class="popover-section-label">俯瞰ミニマップ (⌥⌘M)</div>
+    <div class="popover-seg-row" role="group" aria-label="俯瞰ミニマップ表示">
+      <button type="button" class="popover-seg-btn active" data-minimap-mode="auto">移動時</button>
+      <button type="button" class="popover-seg-btn" data-minimap-mode="always">常時</button>
+      <button type="button" class="popover-seg-btn" data-minimap-mode="off">オフ</button>
+    </div>
+    <div class="popover-section-label">ノート表示</div>
+    <div class="popover-seg-row" role="group" aria-label="ノート表示モード">
+      <button type="button" class="popover-seg-btn active" data-note-mode="icon" data-testid="btn-note-mode-icon">アイコン</button>
+      <button type="button" class="popover-seg-btn" data-note-mode="1" data-testid="btn-note-mode-1">1行</button>
+      <button type="button" class="popover-seg-btn" data-note-mode="2" data-testid="btn-note-mode-2">2行</button>
+      <button type="button" class="popover-seg-btn" data-note-mode="4" data-testid="btn-note-mode-4">4行</button>
+      <button type="button" class="popover-seg-btn" data-note-mode="full" data-testid="btn-note-mode-full">全文</button>
+    </div>
+    <div class="popover-section-label">枝線・背景</div>
+    <div class="popover-seg-row" role="group" aria-label="枝線の形状">
+      <button type="button" class="popover-seg-btn active" data-edge-style="elbow" data-testid="btn-edge-elbow">折れ線</button>
+      <button type="button" class="popover-seg-btn" data-edge-style="curve" data-testid="btn-edge-curve">曲線</button>
+    </div>
+    <label class="popover-toggle-row">
+      <span>背景ドットグリッド</span>
+      <input type="checkbox" id="chk-canvas-grid" data-testid="chk-canvas-grid" />
+    </label>
+    <div class="popover-divider" aria-hidden="true"></div>
+    <div class="popover-hint-row">
+      <span>⌘K コマンドパレット · ⌘/ ショートカット</span>
+      <span>⌘, 詳細設定を開く</span>
+    </div>
+  </div>
+
+  <!-- ==================== トピック補足メモ（ノート）全文ポップオーバー（body直下 fixed） ==================== -->
+  <div id="node-note-popover" data-testid="node-note-popover" class="node-note-popover hidden" role="dialog" aria-label="トピックの補足メモ">
+    <div class="node-note-popover-head">
+      <span id="node-note-popover-title" class="node-note-popover-title"></span>
+      <div class="node-note-popover-actions">
+        <button type="button" id="btn-node-note-expand" data-testid="btn-node-note-expand" class="node-note-expand-btn" title="この補足メモを子ノードへ展開">子ノードに展開</button>
+        <button type="button" id="btn-node-note-close" class="canvas-icon-btn" title="閉じる (Esc)" aria-label="閉じる">
+          <svg class="ico-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="node-note-popover-body" class="node-note-popover-body"></div>
+  </div>
+
+  <!-- ==================== 選択テキスト用ワンクリック追加バー（body直下 fixed・Heptabase方式） ==================== -->
+  <div id="floating-drag-chip" data-testid="floating-drag-chip" class="selection-popover hidden">
+    <button type="button" id="btn-sel-primary" data-testid="btn-sel-primary" class="selection-pop-btn" draggable="true">
+      <svg class="ico-sm" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <circle cx="5.5" cy="4.5" r="1.1" />
+        <circle cx="10.5" cy="4.5" r="1.1" />
+        <circle cx="5.5" cy="8" r="1.1" />
+        <circle cx="10.5" cy="8" r="1.1" />
+        <circle cx="5.5" cy="11.5" r="1.1" />
+        <circle cx="10.5" cy="11.5" r="1.1" />
+      </svg>
+      <span id="sel-primary-label">マップへ追加 ⌘↩</span>
+    </button>
+    <span class="selection-pop-sep" aria-hidden="true"></span>
+    <button type="button" id="btn-sel-link-spoken" data-testid="btn-sel-link-spoken" class="selection-pop-btn" title="選んでいるノードに、この発話をつなぐ">
+      <span id="sel-link-label">発話をつなぐ</span>
+    </button>
+    <span class="selection-pop-sep" aria-hidden="true"></span>
+    <button type="button" id="btn-sel-stash" data-testid="btn-sel-stash" class="selection-pop-btn" title="仮置きトレイへ送る (S)">
+      <span>仮置き</span>
+    </button>
+    <span id="sel-pop-sep" class="selection-pop-sep" aria-hidden="true"></span>
+    <button type="button" id="btn-sel-secondary" data-testid="btn-sel-secondary" class="selection-pop-btn" draggable="true">
+      <span id="sel-secondary-label">要約して追加 ⌥⌘↩</span>
+    </button>
+  </div>
+
+  <!-- ==================== コールアウト注釈編集ポップオーバー（body直下 fixed） ==================== -->
+  <div id="callout-popover" data-testid="callout-popover" class="callout-popover hidden" role="dialog" aria-label="コールアウト注釈を編集">
+    <form id="callout-form" class="callout-form">
+      <label for="callout-input" class="callout-form-label">コールアウト注釈</label>
+      <input type="text" id="callout-input" class="field-input" placeholder="補足や強調メモを入力（空で解除）" autocomplete="off" />
+      <div class="callout-form-actions">
+        <button type="button" id="btn-callout-clear" class="btn-bordered">解除</button>
+        <button type="submit" class="btn-primary">適用</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================== 話者名インライン変更ポップオーバー（声紋名寄せ記憶対応・body直下 fixed） ==================== -->
+  <div id="speaker-rename-popover" data-testid="speaker-rename-popover" class="callout-popover speaker-rename-popover hidden" role="dialog" aria-label="話者名を変更">
+    <form id="speaker-rename-form" class="callout-form">
+      <label for="speaker-rename-input" class="callout-form-label">話者名を入力</label>
+      <input type="text" id="speaker-rename-input" data-testid="speaker-rename-input" class="field-input" placeholder="例：高橋さん" autocomplete="off" />
+      <div id="speaker-rename-suggest" data-testid="speaker-rename-suggest" class="speaker-rename-suggest hidden" role="group" aria-label="前提に書いた名前から選ぶ"></div>
+      <label class="speaker-rename-check">
+        <input type="checkbox" id="speaker-rename-bulk" data-testid="speaker-rename-bulk" checked />
+        <span>同じ話者の全発話を一括変更・声紋記憶</span>
+      </label>
+      <div class="callout-form-actions">
+        <button type="button" id="btn-speaker-rename-cancel" class="btn-bordered">キャンセル</button>
+        <button type="submit" id="btn-speaker-rename-submit" data-testid="btn-speaker-rename-submit" class="btn-primary">変更を適用</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================== ドラッグ中インジケーター（body直下 fixed） ==================== -->
+  <div id="drag-mode-banner" data-testid="drag-mode-banner" class="drag-mode-banner hidden"></div>
+
+  <!-- ==================== 要約中インジケーター（body直下 fixed） ==================== -->
+  <div id="summarizing-toast" class="status-toast hidden">
+    <span>要約ノードを作成中…</span>
+  </div>
+
+  <!-- ==================== カンペ送信 1行クイック入力バー（⌘E・Spotlight風） ==================== -->
+  <div id="quick-cue-modal" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true" aria-label="カンペ送信">
+    <div class="quick-cue-sheet">
+      <form id="quick-cue-form" class="quick-cue-form">
+        <div class="quick-cue-row">
+          <span class="quick-cue-badge">カンペ送信</span>
+          <input type="text" id="quick-cue-input" class="quick-cue-input" placeholder="演者に伝えたいことを入力" aria-label="カンペ見出し" autocomplete="off" />
+          <button type="submit" id="quick-cue-submit-btn" class="quick-cue-submit-btn" title="送信 (↩)" aria-label="送信">
+            <kbd class="kbd-cap">↩</kbd>
+          </button>
+        </div>
+        <div id="quick-cue-memo-wrap" class="quick-cue-memo-wrap hidden">
+          <input type="text" id="quick-cue-memo" class="quick-cue-memo-input" placeholder="補足メモ（任意）" aria-label="カンペ補足メモ" autocomplete="off" />
+        </div>
+        <div class="quick-cue-hint">↩ 送信 ・ ⇧↩ 補足メモを追加 ・ ⎋ 閉じる</div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== コマンドパレット（⌘K） ==================== -->
+  <div id="command-palette-modal" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true" aria-label="コマンドパレット">
+    <div class="palette-sheet">
+      <div class="palette-search-row">
+        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.5" />
+          <line x1="10.4" y1="10.4" x2="14" y2="14" />
+        </svg>
+        <input type="text" id="palette-input" class="palette-input" placeholder="コマンド・トピック・台本・案件を検索…" aria-label="コマンドパレット検索" autocomplete="off" />
+        <kbd class="kbd-cap">⎋</kbd>
+      </div>
+      <div id="palette-list" class="palette-list" role="listbox"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ショートカット一覧シート（⌘/） ==================== -->
+  <div id="shortcuts-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+    <div class="modal-sheet shortcuts-sheet">
+      <div class="modal-header">
+        <h2 id="shortcuts-title" class="modal-title">ショートカット</h2>
+        <div class="shortcuts-header-right">
+          <input type="text" id="shortcuts-search" class="field-input shortcuts-search" placeholder="操作名やキーで絞り込み…" aria-label="ショートカット検索" autocomplete="off" />
+          <button type="button" class="toolbar-icon-btn" data-close-modal="shortcuts-modal" aria-label="閉じる">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="shortcuts-grid" class="shortcuts-grid"></div>
+      <div class="shortcuts-footer">
+        <span id="shortcuts-preset-label" class="shortcuts-preset-label">現在のプリセット：標準</span>
+        <button type="button" id="btn-shortcuts-open-settings" class="link-btn">設定 &gt; ショートカットでカスタマイズ…</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ブラウザ単体用フォールバック設定モーダル ==================== -->
+  <div id="web-settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="web-settings-title">
+    <div class="modal-sheet wide">
+      <div class="modal-header">
+        <h2 id="web-settings-title" class="modal-title">ScriptMap 設定</h2>
+        <button type="button" class="toolbar-icon-btn" data-close-modal="web-settings-modal" aria-label="閉じる">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+        </button>
+      </div>
+      <div id="web-settings-body" class="modal-body web-settings-body"></div>
+      <div class="modal-footer modal-footer-padded">
+        <button type="button" class="btn-primary" data-close-modal="web-settings-modal">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 台本編集モーダル ==================== -->
+  <div id="script-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="script-editor-title">
+    <div class="modal-sheet wide">
+      <div class="modal-header">
+        <h2 id="script-editor-title" class="modal-title">台本を編集</h2>
+        <button type="button" class="toolbar-icon-btn" data-close-modal="script-editor-modal" aria-label="閉じる">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+        </button>
+      </div>
+      <form id="script-editor-form" class="modal-body">
+        <p class="modal-desc">
+          <code># タイトル</code>、<code>## セクション</code>、<code>- 項目：メモ</code>（字下げで子項目）の形式で編集すると、「済」の印とリンクを保ったまま更新します（<code>⌘Z</code> で取り消し可）。
+        </p>
+        <textarea id="script-editor-textarea" class="modal-textarea" rows="12" placeholder="# 撮影タイトル&#10;&#10;- オープニング：導入フック&#10;- 本題：具体的な事例"></textarea>
+        <div class="modal-footer">
+          <button type="button" class="btn-bordered" data-close-modal="script-editor-modal">キャンセル</button>
+          <button type="submit" class="btn-primary">台本とマップを更新</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ファイル読込モーダル（XMind / JSON / 音声ファイル文字起こし） ==================== -->
+  <div id="xmind-import-modal" data-testid="xmind-import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="xmind-import-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="xmind-import-title" class="modal-title">ファイルを読み込み</h2>
+        <button type="button" class="toolbar-icon-btn" data-close-modal="xmind-import-modal" aria-label="閉じる">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          <code>.xmind</code>（新旧形式・折りたたみ対応）および <code>.json</code>（ScriptMap プロジェクト復元）に対応しています。
+        </p>
+
+        <div id="xmind-dropzone" class="dropzone" tabindex="0" role="button">
+          <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9z" />
+            <path d="M12 10.5v5" />
+            <path d="M9.5 13L12 15.5 14.5 13" />
+          </svg>
+          <div class="dropzone-title">.xmind または .json ファイルをドロップ、またはクリックして選択</div>
+          <div class="dropzone-sub">階層・ステータス・折りたたみ・リンクを復元します</div>
+          <input type="file" id="xmind-file-input" accept=".xmind,.json,application/zip,application/json" class="hidden" />
+        </div>
+
+        <div class="sample-xmind-row">
+          <div>
+            <div class="sample-xmind-title">音声ファイルから文字起こし</div>
+            <div class="sample-xmind-sub">収録済み <code>.wav</code> / <code>.m4a</code> / <code>.mp3</code> を端末内で文字起こしします</div>
+          </div>
+          <button type="button" id="btn-import-audio-file" class="btn-bordered">音声を選択…</button>
+        </div>
+
+        <div class="sample-xmind-row">
+          <div>
+            <div class="sample-xmind-title">Zoom 個別録音フォルダを取込</div>
+            <div class="sample-xmind-sub">参加者別の録音ファイルから実名で時系列統合します</div>
+          </div>
+          <button type="button" id="btn-import-zoom-folder" class="btn-bordered">フォルダを選択…</button>
+        </div>
+
+        <div class="sample-xmind-row">
+          <div>
+            <div class="sample-xmind-title">サンプル XMind で試す</div>
+            <div class="sample-xmind-sub">同梱の <code>sample-script.xmind</code> を展開します</div>
+          </div>
+          <button type="button" id="btn-load-sample-xmind" data-testid="btn-load-sample-xmind" class="btn-bordered">サンプルを読み込む</button>
+        </div>
+
+        <div id="xmind-error" class="error-banner hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 新規プロジェクトモーダル（テンプレート選択：空白1ノード／ミーティング／撮影＋カスタム） ==================== -->
+  <div id="new-project-modal" data-testid="new-project-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-project-modal-title">
+    <div class="modal-sheet new-project-sheet">
+      <div class="modal-header">
+        <h2 id="new-project-modal-title" class="modal-title">新しいプロジェクトを作成</h2>
+        <button type="button" class="toolbar-icon-btn" data-close-modal="new-project-modal" aria-label="閉じる">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+        </button>
+      </div>
+      <form id="new-project-form" class="modal-body">
+        <div class="tpl-section-head">
+          <span class="field-label">テンプレートを選択</span>
+          <button type="button" id="btn-new-proj-open-tpl-settings" class="tpl-settings-link">既定の変更・編集…</button>
+        </div>
+        <div id="new-project-template-grid" data-testid="new-project-template-grid" class="tpl-card-grid" role="radiogroup" aria-label="初期テンプレート"></div>
+
+        <label for="new-project-title" class="field-label">タイトル（空欄のまま作成可）</label>
+        <input type="text" id="new-project-title" data-testid="new-project-title" class="field-input" placeholder="例：無題のマップ" autocomplete="off" />
+
+        <label for="new-project-ref" class="field-label">前回のMTG（任意）</label>
+        <select id="new-project-ref" data-testid="new-project-ref" class="field-input"></select>
+        <div id="new-project-ref-frame-row" class="hidden">
+          <label class="tidy-check"><input type="checkbox" id="new-project-ref-frame" checked /><span>前回の大項目と中項目を引き継ぐ</span></label>
+        </div>
+
+        <details id="new-project-script-details" class="tpl-script-details">
+          <summary class="tpl-script-summary">テキスト・Markdown を貼り付けて開始（任意）</summary>
+          <textarea id="new-project-script-input" data-testid="new-project-script-input" class="field-textarea tpl-script-textarea" rows="4" placeholder="見出しや箇条書きを貼り付けると、テンプレートの代わりにその構成からツリーを作成します…"></textarea>
+        </details>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-bordered" data-close-modal="new-project-modal">キャンセル</button>
+          <button type="submit" id="btn-new-project-submit" data-testid="btn-new-project-submit" class="btn-primary">作成</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== プロジェクト名変更モーダル ==================== -->
+  <div id="rename-project-modal" data-testid="rename-project-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rename-project-modal-title">
+    <div class="modal-sheet narrow">
+      <div class="modal-header">
+        <h2 id="rename-project-modal-title" class="modal-title">プロジェクト名を変更</h2>
+        <button type="button" class="toolbar-icon-btn" data-close-modal="rename-project-modal" aria-label="閉じる">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+        </button>
+      </div>
+      <form id="rename-project-form" class="modal-body">
+        <label for="rename-project-title" class="field-label">新しいタイトル</label>
+        <input type="text" id="rename-project-title" class="field-input" placeholder="プロジェクト名を入力…" autocomplete="off" />
+        <div class="modal-footer">
+          <button type="button" class="btn-bordered" data-close-modal="rename-project-modal">キャンセル</button>
+          <button type="submit" class="btn-primary">変更を保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 確認ダイアログモーダル（WKWebView 安全・誤操作防止） ==================== -->
+  <div id="confirm-dialog-modal" data-testid="confirm-dialog-modal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <div class="modal-sheet narrow">
+      <div class="modal-header">
+        <h2 id="confirm-dialog-title" class="modal-title">確認</h2>
+        <button type="button" class="toolbar-icon-btn" id="btn-confirm-close" aria-label="閉じる">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-dialog-message" class="modal-desc"></p>
+        <div class="modal-footer">
+          <button type="button" id="btn-confirm-cancel" data-testid="btn-confirm-cancel" class="btn-bordered">キャンセル</button>
+          <button type="button" id="btn-confirm-ok" data-testid="btn-confirm-ok" class="btn-destructive">削除する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== カンペ表示（低反射スタジオ仕様・タイマー＆瞬間カンペ帯＆別窓ボタン付き） ==================== -->
+  <div id="prompter-modal" data-testid="prompter-modal" data-prompter-theme="studio-dark" class="prompter-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="prompter-title">
+    <header class="prompter-header">
+      <div class="prompter-header-left">
+        <span class="prompter-mode-label">カンペ</span>
+        <span class="prompter-header-sep" aria-hidden="true"></span>
+        <h2 id="prompter-title" class="prompter-title"></h2>
+      </div>
+      <div class="prompter-header-right">
+        <button type="button" id="overlay-prompter-timer" class="prompter-timer-pill tabular-num" title="クリックで経過/残り切替">経過 00:00</button>
+        <div class="prompter-controls">
+          <div class="prompter-theme-seg" id="overlay-prompter-theme-seg" role="group" aria-label="低反射スタジオ配色">
+            <button type="button" class="prompter-ctrl-btn active" data-prompter-theme-btn="studio-dark" title="スタジオ・ダーク（既定・低反射ウォーム白）">ダーク</button>
+            <button type="button" class="prompter-ctrl-btn" data-prompter-theme-btn="studio-amber" title="スタジオ・アンバー（青白反射ゼロ）">アンバー</button>
+            <button type="button" class="prompter-ctrl-btn" data-prompter-theme-btn="studio-green" title="スタジオ・グリーン（放送プロンプター定番）">グリーン</button>
+          </div>
+          <div class="prompter-brightness-wrap" title="文字・枠線の明るさを減光（50%〜100%）">
+            <span class="prompter-ctrl-caption">輝度</span>
+            <input type="range" id="overlay-prompter-brightness" data-testid="overlay-prompter-brightness" class="prompter-brightness-range" min="50" max="100" step="1" value="100" aria-label="カンペ文字輝度" />
+            <span id="overlay-brightness-label" class="prompter-brightness-label tabular-num">100%</span>
+          </div>
+          <button type="button" id="btn-overlay-font-down" class="prompter-ctrl-btn" title="文字を小さく">A-</button>
+          <span id="overlay-font-label" class="prompter-font-label tabular-num">100%</span>
+          <button type="button" id="btn-overlay-font-up" class="prompter-ctrl-btn" title="文字を大きく">A+</button>
+          <button type="button" id="btn-overlay-mirror" class="prompter-ctrl-btn" title="ミラー反転切替">反転なし</button>
+          <button type="button" id="btn-overlay-details" data-testid="btn-overlay-details" class="prompter-ctrl-btn active" title="セリフ本文・撮影メモの表示切替 (B)">本文: 表示</button>
+          <button type="button" id="btn-open-prompter-window" class="prompter-ctrl-btn" title="セカンドディスプレイや Sidecar 用に独立ウインドウで開く (⌥⌘P)">別窓</button>
+        </div>
+        <div class="prompter-stats">
+          <span id="prompter-stat-extra" class="prompter-stat-extra">カンペ 0</span>
+          <span id="prompter-stat-todo" class="prompter-stat-todo">まだ 0</span>
+          <span id="prompter-stat-spoken" class="prompter-stat-spoken">済 0</span>
+        </div>
+        <button type="button" id="btn-close-prompter" data-testid="btn-close-prompter" class="prompter-close-btn">
+          <svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" />
+          </svg>
+          <span>閉じる</span>
+        </button>
+      </div>
+    </header>
+    <div id="overlay-cue-banner" class="prompter-cue-banner hidden">
+      <div class="prompter-cue-meta">
+        <span class="prompter-cue-tag">差し込みメッセージ</span>
+        <span id="overlay-cue-age" class="prompter-cue-age tabular-num"></span>
+      </div>
+      <div class="prompter-cue-row">
+        <div class="prompter-cue-text-wrap">
+          <div id="overlay-cue-title" class="prompter-cue-title"></div>
+          <div id="overlay-cue-detail" class="prompter-cue-detail hidden"></div>
+        </div>
+        <div class="prompter-cue-actions">
+          <button type="button" id="btn-overlay-cue-done" class="prompter-done-btn">済にする</button>
+          <button type="button" id="btn-overlay-cue-dismiss" class="prompter-ctrl-btn">閉じる</button>
+        </div>
+      </div>
+    </div>
+    <div class="prompter-body">
+      <div id="overlay-prompter-grid" class="prompter-grid">
+        <section class="prompter-col">
+          <h3 class="prompter-col-heading extra">送ったカンペ</h3>
+          <div id="prompter-extra-list" class="prompter-list"></div>
+        </section>
+        <section class="prompter-col">
+          <h3 id="prompter-todo-heading" class="prompter-col-heading todo">まだの話題</h3>
+          <div id="prompter-todo-list" class="prompter-list"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== トースト通知（body直下 fixed） ==================== -->
+  <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- オフライン同梱 JSZip & ネイティブブリッジ & 書出モジュール & アプリ本体 -->
+  <script src="./vendor/jszip.min.js"></script>
+  <script src="./native_bridge.js"></script>
+  <script src="./exporters.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>ja</string>
+  <key>LSMultipleInstancesProhibited</key>
+  <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>会議や撮影で話した声を文字にするために、マイクを使います。文字起こしはこの Mac の中で行います。</string>
+</dict>
+</plist>

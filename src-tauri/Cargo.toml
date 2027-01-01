@@ -1,0 +1,57 @@
+[package]
+name = "scriptmap"
+version = "3.3.0"
+description = "ScriptMap - 撮影進行用 リアルタイム文字起こし × マインドマップ"
+authors = ["ScriptMap"]
+edition = "2021"
+default-run = "ScriptMap"
+
+[[bin]]
+name = "ScriptMap"
+path = "src/main.rs"
+
+[lib]
+name = "scriptmap_lib"
+crate-type = ["lib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "fs", "io-util"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+dirs = "5"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+futures-util = "0.3"
+cpal = "0.15"
+symphonia = { version = "0.5", features = ["wav", "mp3", "aac", "isomp4", "pcm", "flac", "ogg", "aiff"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "0.15", features = ["metal"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSData", "NSError", "NSGeometry", "NSValue", "NSString", "NSDictionary", "NSObject"] }
+objc2-app-kit = { version = "0.3", features = ["NSImage", "NSBitmapImageRep", "NSWindow", "NSApplication", "NSResponder", "NSText", "NSTextView", "NSTextField", "NSScreen", "NSView"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration"] }
+block2 = "0.6"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+whisper-rs = { version = "0.15" }
+
+[profile.dev]
+debug = 0
+strip = "debuginfo"
+incremental = false
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+opt-level = 3
