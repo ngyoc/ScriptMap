@@ -3,6 +3,7 @@
 **ScriptMap is a macOS app that transcribes speech on your Mac and turns it into a mind map as you talk.**
 Use it in meetings to fill in an agenda and get minutes, or on a video shoot to track which parts of the script have been covered.
 The app and its documentation are in Japanese. Apple silicon, macOS 14.2 or later.
+Free to use, for personal or work purposes. The code is source-available: you may read it and build the app for your own use, but reuse and redistribution are not permitted. See [LICENSE](LICENSE).
 
 ---
 
@@ -60,6 +61,8 @@ AI が無くても、録音、文字起こし、撮影の「済」の印、手�
 
 ## 自分で作る
 
+自分で使うために、このコードからアプリを作れます。作ったアプリや直したコードを、人に配ることはできません（[使ってよい範囲](#使ってよい範囲)）。
+
 Xcode のコマンドラインツール、Rust、CMake が要ります。
 
 ```sh
@@ -78,6 +81,14 @@ cd ScriptMap
 - Xcode 本体なし（コマンドラインツールだけ）でのビルド
 - 実際の会議を、録音から議事録まで通した確認。議事録は、作り物の会話で確かめた
 - 文字起こしと AI のまとめは間違えることがある。数字、名前、期限は元の発言で確かめてください
+
+## 使ってよい範囲
+
+アプリは、個人でも仕事でも無料で使えます。コードは、読むことと、自分で使うアプリを作ることができます。
+
+コードや画面などの素材を、全部でも一部でも、ほかのソフトや作品に使うことは認めていません。直した物や写しを、配る、売る、公開することもできません。人に勧める時は、このページを案内してください。
+
+正式な条件は [LICENSE](LICENSE) にあります。外部の部品には、それぞれのライセンスが適用されます。
 
 ## 外部の部品
 

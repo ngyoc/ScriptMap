@@ -1,0 +1,63 @@
+ScriptMap の利用条件
+
+Copyright (c) 2026-2027 ngyoc
+
+ScriptMap は、見ることと使うことは自由です。コードの再利用は認めません。
+
+1. してよいこと
+   - 公開しているコードを読む
+   - 配布しているアプリを無料で使う（個人でも仕事でも）
+   - 自分で使うために、このコードからアプリを作る
+   - そのために、自分の Mac の中で、設定やビルドに必要な直しをする
+
+2. 認めないこと
+   - コードや、画面などの素材を、全部でも一部でも、ほかのソフトや作品に使う
+   - 直した物や写しを、配る、売る、公開する
+
+3. GitHub の中での表示とフォーク
+   GitHub の利用規約で認められている、GitHub の中での表示とフォークは、
+   この条件では妨げません。
+
+4. 外部の部品
+   ScriptMap が使っている、または一緒に配っている外部の部品には、
+   それぞれのライセンスが適用されます。この条件の制限はかかりません。
+   一覧とライセンスの文は THIRD_PARTY_NOTICES.txt にあります（配布している
+   dmg では「外部の部品のライセンス.txt」）。
+
+5. 無保証と免責
+   ScriptMap は今ある形のまま提供し、正しく動くことも、目的に合うことも
+   保証しません。使ったこと、または使えなかったことで起きた損害について、
+   法律で認められる範囲で、著作権者は責任を負いません。
+
+日本語の文が正式な条件です。下の英語は参考の訳です。
+
+------------------------------------------------------------------------
+
+ScriptMap Terms of Use (English translation, for reference only)
+
+You may view the code and use the app. Reuse of the code is not permitted.
+
+1. You may:
+   - read the published code;
+   - use the distributed app free of charge, for personal or work purposes;
+   - build the app from this code for your own use; and
+   - for that purpose, make the changes needed for setup or building,
+     on your own Mac.
+
+2. You may not:
+   - use the code, or the screens and other materials, in whole or in part,
+     in any other software or work; or
+   - distribute, sell or publish modified versions or copies.
+
+3. These terms do not restrict viewing and forking within GitHub, as
+   permitted by the GitHub Terms of Service.
+
+4. Third-party components used by or shipped with ScriptMap are covered by
+   their own licenses, and the restrictions above do not apply to them. See
+   THIRD_PARTY_NOTICES.txt (in the dmg: 「外部の部品のライセンス.txt」).
+
+5. ScriptMap is provided "as is", without warranty of any kind. To the
+   extent permitted by law, the copyright holder is not liable for any
+   damage arising from its use or the inability to use it.
+
+The Japanese text is the official version.

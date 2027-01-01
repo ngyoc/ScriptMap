@@ -68,6 +68,7 @@ mkdir -p "$STAGING_BUNDLE/Contents/Resources"
 cp "$BIN_PATH" "$STAGING_BUNDLE/Contents/MacOS/ScriptMap"
 chmod +x "$STAGING_BUNDLE/Contents/MacOS/ScriptMap"
 cp "$ICON_SRC" "$STAGING_BUNDLE/Contents/Resources/AppIcon.icns"
+cp "$ROOT_DIR/LICENSE" "$STAGING_BUNDLE/Contents/Resources/LICENSE.txt"
 cp "$ROOT_DIR/THIRD_PARTY_NOTICES.txt" "$STAGING_BUNDLE/Contents/Resources/THIRD_PARTY_NOTICES.txt"
 
 # macOS 14.2+ CoreAudio Process Tap ヘルパー（仮想ドライバ不要のシステム音声取得）をコンパイル同梱
@@ -109,6 +110,8 @@ cat > "$STAGING_BUNDLE/Contents/Info.plist" << 'EOF'
   <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright (c) 2026-2027 ngyoc</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>会議や撮影で話した声を文字にするために、マイクを使います。文字起こしはこの Mac の中で行います。</string>
   <key>NSAudioCaptureUsageDescription</key>

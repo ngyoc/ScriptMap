@@ -2,7 +2,9 @@
 name = "scriptmap"
 version = "3.3.0"
 description = "ScriptMap - 撮影進行用 リアルタイム文字起こし × マインドマップ"
-authors = ["ScriptMap"]
+authors = ["ngyoc"]
+license-file = "../LICENSE"
+publish = false
 edition = "2021"
 default-run = "ScriptMap"
 

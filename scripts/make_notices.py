@@ -43,11 +43,15 @@ vendor = (ROOT / "WebUI/vendor/JSZIP-LICENSE.txt").read_text("utf8").strip()
 line = "=" * 72
 out = ["ScriptMap が使っている外の部品とライセンス", "",
        "部品はどれも変更していません。Rust の部品のソースは https://crates.io/crates/<名前>/<版> にあります。",
-       "MPL-2.0 の部品（cssparser、selectors、symphonia など）のソースも、同じ場所から手に入ります。",
+       "どの部品にも、それぞれのライセンスが適用されます。ScriptMap の利用条件（LICENSE）の制限はかかりません。",
+       "MPL-2.0 の部品のソースは、下の「MPL-2.0 の部品のソース」の場所から、無料で手に入ります。",
        "音声モデルは入っていません。アプリの中で選んだ時に、利用者の Mac へ直接ダウンロードします。", "",
        "一覧", "-" * 72]
 out += [f'{p["name"]} {p["version"]}  {p["license"] or "不明"}' for p in pkgs]
 out += ["whisper.cpp / ggml（whisper-rs-sys の中）  MIT", "JSZip 3.10.2（pako を含む）  MIT", "Rust の標準ライブラリ  MIT OR Apache-2.0  https://github.com/rust-lang/rust", ""]
+out += ["MPL-2.0 の部品のソース（変更していません。MPL-2.0 の条件で使えます）", "-" * 72]
+out += [f'{p["name"]} {p["version"]}  https://crates.io/api/v1/crates/{p["name"]}/{p["version"]}/download'
+        for p in pkgs if "MPL-2.0" in (p["license"] or "")] + [""]
 if missing:
     out += ["ライセンスの文が配布物に入っていない部品と、その文のある場所（この文書の中）", "-" * 72]
     for p in missing:
