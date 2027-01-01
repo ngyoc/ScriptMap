@@ -11,6 +11,18 @@ Free to use, for personal or work purposes. The code is source-available: you ma
 
 [ダウンロード](https://github.com/ngyoc/ScriptMap/releases/latest) ／ Apple シリコンの Mac、macOS 14.2 以降 ／ 初めて開く時は [この手順](docs/INSTALL.md) が要ります
 
+## 使い方の動画
+
+| 会議で使う | 撮影で使う |
+|---|---|
+| [![会議の動画を見る](docs/images/video_meeting.jpg)](https://ngyoc.github.io/ScriptMap/#meeting) | [![撮影の動画を見る](docs/images/video_shoot.jpg)](https://ngyoc.github.io/ScriptMap/#shoot) |
+| ビデオ通話や打ち合わせで、メモを取りきれない時に。話した内容が議題の枝に入り、終わると議事録になる | 台本のある動画を撮る時に。話した話題に印が付き、言い忘れにその場で気づける |
+| **[動画を見る（2分43秒）](https://ngyoc.github.io/ScriptMap/#meeting)** | **[動画を見る（1分41秒）](https://ngyoc.github.io/ScriptMap/#shoot)** |
+
+[会議と撮影を続けて見る（4分02秒）](https://ngyoc.github.io/ScriptMap/#full)。どれも音が出ます。字幕も付けられます。
+
+動画に出てくる会社・人・商品・数字は、すべて作り物です。声は Qwen3-TTS で作った合成音声で、実在の人の声ではありません。画面は ScriptMap 3.3.0 を実際に動かして録り、作った音声を、マイクと通話の音の代わりにアプリへ直接入れました。待ち時間を縮めた所には「早送り」と出ます。
+
 画面の上にある「会議／撮影」で、使い方を切り替えます。
 
 ## 会議で使う
@@ -40,7 +52,7 @@ Zoom などのオンライン会議や、対面の打ち合わせで、話を聞
 | 物 | 説明 |
 |---|---|
 | Mac | Apple シリコン（M1 以降）、macOS 14.2 以降。Intel の Mac では動かない |
-| 音声モデル | 初めて録音する時に、574 MB のモデルを Hugging Face から自動で取る。画面から 57 MB〜1.54 GB の5種類に替えられる |
+| 音声モデル | 初めて録音する時に、574 MB のモデルを Hugging Face から自動で取る。画面から 57 MB〜1.54 GB の5種類に替えられる。アプリの画面では、取り終えた後に 547 MB と出るが、数え方が違うだけで同じファイル |
 | AI（使う時だけ） | `claude`（Claude Code）か `codex`（Codex CLI）のコマンドと、それぞれの契約。Anthropic・OpenAI・Gemini の API キーでもよい |
 
 AI が無くても、録音、文字起こし、撮影の「済」の印、手でのマップ作り、カンペ、書き出しは使えます。自動配置、議事録、文の整理、AI への相談には AI が要ります。
